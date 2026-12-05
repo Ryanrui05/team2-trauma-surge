@@ -1,0 +1,9 @@
+# Packages for Streamlit in Snowflake (Snowflake Anaconda channel). Local runs use requirements.txt.
+name: sf_env
+channels:
+  - snowflake
+dependencies:
+  - streamlit=1.52.2
+  - plotly
+  - pandas
+  - requests
