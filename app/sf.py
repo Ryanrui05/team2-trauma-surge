@@ -107,7 +107,8 @@ def query(con, sql: str, params=None) -> tuple[pd.DataFrame, float]:
         cur.close()
     # Snowflake NUMBER columns arrive as Decimal; make them floats/ints so pandas math works.
     for c in df.columns:
-        non_null = df[c].dropna()            # an all-NULL column (e.g. table comments) has no first value
+        # an all-NULL column (e.g. table comments) has no first value
+        non_null = df[c].dropna()
         if df[c].dtype == object and len(non_null) and type(non_null.iloc[0]).__name__ == "Decimal":
             df[c] = pd.to_numeric(df[c])
     return df, time.perf_counter() - t0

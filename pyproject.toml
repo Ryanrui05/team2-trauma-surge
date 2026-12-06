@@ -1,6 +1,9 @@
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# databricks/ holds notebook exports: they use names Databricks provides at run time
+# (spark, dbutils, display) and variables from earlier cells, so they are not linted.
+extend-exclude = ["databricks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B"]
