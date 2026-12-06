@@ -7,3 +7,8 @@ out/
 *.csv
 *.parquet
 *.zip
+
+# Snowflake key pair and app secrets: never commit
+*.p8
+.streamlit/secrets.toml
+app/offline/
