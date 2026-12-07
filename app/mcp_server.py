@@ -58,6 +58,23 @@ def con():
     return _con
 
 
+def q(sql: str, params=None):
+    """Run a query; if Snowflake has expired the session (e.g. after hours idle), sign in
+    again once and retry. Safe because every tool here is read-only."""
+    global _con
+    try:
+        return sf.query(con(), sql, params)
+    except Exception as exc:  # noqa: BLE001
+        if not type(exc).__module__.startswith("snowflake"):
+            raise
+        try:
+            _con.close()
+        except Exception:  # noqa: BLE001
+            pass
+        _con = None
+        return sf.query(con(), sql, params)
+
+
 def as_result(df, seconds: float, sql: str, cap: int = MAX_ROWS) -> str:
     truncated = len(df) > cap
     out = {"sql": sql, "seconds": round(seconds, 2), "row_count": int(min(len(df), cap)),
@@ -72,7 +89,7 @@ def list_tables() -> str:
     sql = """SELECT table_schema, table_name, table_type, row_count, comment
              FROM TRAUMA.INFORMATION_SCHEMA.TABLES
              WHERE table_schema IN ('GOLD', 'SERVING') ORDER BY 1, 2"""
-    df, t = sf.query(con(), sql)
+    df, t = q(sql)
     return as_result(df, t, sql)
 
 
@@ -87,7 +104,7 @@ def describe_table(table: str) -> str:
     sql = """SELECT column_name, data_type, is_nullable, comment
              FROM TRAUMA.INFORMATION_SCHEMA.COLUMNS
              WHERE table_schema = %s AND table_name = %s ORDER BY ordinal_position"""
-    df, t = sf.query(con(), sql, (schema, name))
+    df, t = q(sql, (schema, name))
     if df.empty:
         raise ValueError(f"No table or view {schema}.{name} visible to the read-only role.")
     return as_result(df, t, sql.replace("%s", "'{}'").format(schema, name))
@@ -99,7 +116,7 @@ def run_query(sql: str, max_rows: int = 200) -> str:
     TRAUMA and return up to max_rows rows (cap 500) as JSON, with the SQL and run time."""
     safe = check_read_only(sql)
     cap = max(1, min(int(max_rows), MAX_ROWS))
-    df, t = sf.query(con(), safe)
+    df, t = q(safe)
     return as_result(df, t, safe, cap)
 
 
@@ -121,8 +138,8 @@ def surge_at(day: str, hour: int, catchment_only: bool = True, top_n: int = 10) 
     sql_speed = f"""SELECT corridor_name, ROUND(avg_mph, 1) AS avg_mph, hours_observed
                     FROM TRAUMA.SERVING.V_APP_CORRIDOR_SPEED
                     WHERE hour_of_week = {h} ORDER BY avg_mph"""
-    a, t1 = sf.query(con(), sql_areas)
-    s, t2 = sf.query(con(), sql_speed)
+    a, t1 = q(sql_areas)
+    s, t2 = q(sql_speed)
     return json.dumps({"hour_of_week": h, "label": f"{DAYS[h // 24]} {hour:02d}:00",
                        "areas": json.loads(a.to_json(orient="records")),
                        "corridors": json.loads(s.to_json(orient="records")),
@@ -133,7 +150,7 @@ def surge_at(day: str, hour: int, catchment_only: bool = True, top_n: int = 10) 
 def reconciliation() -> str:
     """Warehouse totals next to the Databricks gold counts (the numbers must match)."""
     sql = "SELECT * FROM TRAUMA.SERVING.V_APP_RECON"
-    df, t = sf.query(con(), sql)
+    df, t = q(sql)
     r = df.iloc[0]
     expected = {"fact_rows": 7_988_981, "violent_total": 970_056, "crash_total": 160_303,
                 "corridor_hours": 81_252}
