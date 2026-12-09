@@ -1,0 +1,6 @@
+.streamlit/secrets.toml
+*.p8
+*.pem
+.env
+offline/
+__pycache__/

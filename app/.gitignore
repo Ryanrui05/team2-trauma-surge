@@ -1,0 +1,7 @@
+# secrets: never commit
+.streamlit/secrets.toml
+*.p8
+*.pem
+.env
+# demo backup (derived CSVs)
+offline/
